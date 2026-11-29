@@ -13,8 +13,8 @@ Added:
 
 Changed:
 
-- `notebooks/lafont1990/livenet.py` only re-exports `inets.live`, for notebooks that import
-  it, and needs inets 0.1.6.
+- `notebooks/lafont1990/livenet.py`, kept for notebooks that import it, needs inets 0.1.6
+  and gives `inets.live` itself, so its settings (`DRAW_UP_TO`, `VIZ`) still take effect.
 
 inets-kernel 0.1.6 has no changes; its version is kept in step with inets, and it needs
 inets 0.1.6.

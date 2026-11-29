@@ -1,5 +1,5 @@
-"""Kept so that notebooks written with ``import livenet as L`` still run. Everything that was
-here is now :mod:`inets.live`, part of inets from 0.1.6; new notebooks need only
+"""Kept so that notebooks written with ``import livenet as L`` still run: importing it gives
+:mod:`inets.live` itself, part of inets from 0.1.6. New notebooks need only
 
     from inets import live as L
 """
@@ -14,5 +14,9 @@ if _v < (0, 1, 6):
                       "Upgrade it (in a notebook: %pip install -U inets), then restart the kernel: "
                       "an inets already imported stays in use until the kernel restarts.")
 
-from inets.live import *  # noqa: E402,F401,F403
-from inets.live import __all__  # noqa: E402,F401
+import sys  # noqa: E402
+
+import inets.live  # noqa: E402
+
+# Be inets.live itself, not a copy of its names: settings such as DRAW_UP_TO then reach it.
+sys.modules[__name__] = inets.live
