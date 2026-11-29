@@ -28,10 +28,10 @@ from collections import deque
 
 from .net import _FREE, Port
 
-__all__ = ["dot", "lafont_dot", "svg", "roughen"]
+__all__ = ["dot", "lafont_dot", "window", "svg", "roughen"]
 
 
-def dot(net, names=None, top=None, style="lafont", arrows=True):
+def dot(net, names=None, top=None, style="lafont", arrows=True, label=None, nodes=None, mark=None):
     """The net as Graphviz text.
 
     ``names`` maps free ports to labels (other ports in it are ignored). In Lafont's style
@@ -42,14 +42,23 @@ def dot(net, names=None, top=None, style="lafont", arrows=True):
       ports joined to an output (the net's results);
     - otherwise it is a ``graph`` hung from the free ports in ``top``, by default the named
       free ports joined to an output, or else the first one named;
-    - ``arrows=False`` leaves out the arrowheads on principal ports.
+    - ``arrows=False`` leaves out the arrowheads on principal ports;
+    - ``label``, a function of an agent's name and parameter (None if it has none), gives
+      the text drawn in its ellipse; by default the name, then the parameter;
+    - ``nodes``, a set of node numbers, draws only those agents (see :func:`window`): a
+      wire to an agent left out ends in a stub marked ``⋯``, and a wire to a free port
+      keeps the port and its name;
+    - ``mark``, a set of node numbers, shades those agents (the ones the last interaction
+      made, say).
 
     ``style="ports"`` is :meth:`inets.Net.dot`'s drawing (a ``graph`` of boxes with port
-    numbers, active pairs in red); it uses ``names`` and ignores ``top`` and ``arrows``. A
+    numbers, active pairs in red); it uses ``names`` and ignores the other options. A
     port in ``top`` that is not a free port of the net raises ``ValueError``.
     """
     if style == "lafont":
-        return lafont_dot(net, names, top, arrows)
+        if nodes is not None:
+            net, names, top, mark = _view(net, nodes, names, top, mark)
+        return lafont_dot(net, names, top, arrows, label, mark)
     if style == "ports":
         return net.dot(names)
     raise ValueError('style is "lafont" or "ports"')
@@ -96,17 +105,17 @@ def _outputs(net, named):
     return out
 
 
-def lafont_dot(net, names=None, top=None, arrows=True):
+def lafont_dot(net, names=None, top=None, arrows=True, label=None, mark=None):
     """The net as Graphviz text, drawn as in Lafont's figures. If every agent in the net has
     signs, each port is placed by its direction (:func:`_flow_dot`); otherwise, and for a net
     with no agents, the net hangs from its top free ports (:func:`_hung_dot`)."""
     agents = [k for k in net.kind.values() if k != _FREE]
     if agents and all(net.system.agents[k].signs is not None for k in agents):
-        return _flow_dot(net, names, top, arrows)
-    return _hung_dot(net, names, top, arrows)
+        return _flow_dot(net, names, top, arrows, label, set(mark or ()))
+    return _hung_dot(net, names, top, arrows, label, set(mark or ()))
 
 
-def _flow_dot(net, names, top, arrows):
+def _flow_dot(net, names, top, arrows, agent_label, mark):
     """Lafont's orientation: outputs (+) on an agent's top edge, inputs (-) on its bottom
     edge, each in port order from left to right, so values flow up from the agent that makes
     them to the one that uses them. A free port takes the direction opposite to the port it
@@ -142,9 +151,10 @@ def _flow_dot(net, names, top, arrows):
             else:
                 out.append(f'  n{n} [label=<<i>{html.escape(label)}</i>>, shape=plaintext, height=0.2, margin=0];')
         else:
-            text = kind + (f" {net.param[n]}" if n in net.param else "")
+            text = agent_label(kind, net.param.get(n)) if agent_label else kind + (f" {net.param[n]}" if n in net.param else "")
             shape = ", shape=circle" if len(text) <= 2 else ""  # S, 0, Z: circles, as Lafont drew them
-            out.append(f'  n{n} [label="{text}"{shape}];')
+            shade = ', style=filled, fillcolor="#e4e4e4", penwidth=2.2' if n in mark else ""
+            out.append(f'  n{n} [label="{text}"{shape}{shade}];')
     tops = _top_nodes(net, top) if top is not None else \
         [n for n in names if sign(Port(n, 0)) == "-" and net.kind.get(n) == _FREE]
     if tops:
@@ -216,7 +226,7 @@ def _flow_dot(net, names, top, arrows):
     return "\n".join(out)
 
 
-def _hung_dot(net, names, top, arrows):
+def _hung_dot(net, names, top, arrows, agent_label, mark):
     """The net hung from its top free ports: those in ``top``; else the named free ports that
     carry an output, in a table with signs; else the first named. The rest of the net is laid
     out breadth first below them."""
@@ -259,9 +269,10 @@ def _hung_dot(net, names, top, arrows):
             else:
                 out.append(f'  n{n} [label=<<i>{html.escape(label)}</i>>, shape=plaintext, height=0.2, margin=0];')
         else:
-            text = kind + (f" {net.param[n]}" if n in net.param else "")
+            text = agent_label(kind, net.param.get(n)) if agent_label else kind + (f" {net.param[n]}" if n in net.param else "")
             shape = ", shape=circle" if len(text) <= 2 else ""  # S, 0, Z: circles, as Lafont drew them
-            out.append(f'  n{n} [label="{text}"{shape}];')
+            shade = ', style=filled, fillcolor="#e4e4e4", penwidth=2.2' if n in mark else ""
+            out.append(f'  n{n} [label="{text}"{shape}{shade}];')
     rank = {n: i for i, n in enumerate(order)}
     below = lambda p, q: (depth[q.node], rank[q.node]) > (depth[p.node], rank[p.node])
     # Spread the wires that leave a node downwards across its lower edge, in port order.
@@ -301,6 +312,67 @@ def _hung_dot(net, names, top, arrows):
             out.append(f"  n{tail.node} -- n{head.node} [{', '.join(attrs)}];")
     out.append("}")
     return "\n".join(out)
+
+
+def window(net, radius=2, around=None):
+    """The agents within ``radius`` wires of ``around`` (node numbers), by default of the
+    net's active pairs: the part of a large net where something is happening. Free ports
+    are not counted as agents and are not passed through. With no active pairs and
+    nothing ``around``, every agent."""
+    if around is None:
+        around = {n for pair in net.active() for n in pair}
+    around = {n for n in around if net.kind.get(n, _FREE) != _FREE}
+    if not around:
+        return {n for n, k in net.kind.items() if k != _FREE}
+    seen, frontier = set(around), set(around)
+    for _ in range(radius):
+        nxt = set()
+        for n in frontier:
+            for i in range(_arity(net, n) + 1):
+                q = net.link.get(Port(n, i))
+                if q is not None and q.node not in seen and net.kind[q.node] != _FREE:
+                    nxt.add(q.node)
+        seen |= nxt
+        frontier = nxt
+    return seen
+
+
+def _view(net, nodes, names, top, mark):
+    """A copy of the part of ``net`` made of ``nodes``, for drawing: its agents, the wires
+    among them, its own free ports (with their names), and a free port named ``⋯`` for
+    each wire to an agent left out. Returns the copy and the names, top and mark for it."""
+    from .net import Net
+    nodes = {n for n in nodes if net.kind.get(n, _FREE) != _FREE}
+    view = Net(net.system)
+    to_view = {n: view.add_node(net.kind[n], net.param.get(n)) for n in sorted(nodes)}
+    names = {Port(*p).node: label for p, label in (names or {}).items()}
+    top_nodes = {Port(*p).node for p in (top or ())}
+    kept, stubs, view_top = {}, [], []
+    seen = set()
+    for n in sorted(nodes):
+        for i in range(_arity(net, n) + 1):
+            p, q = Port(n, i), net.link.get(Port(n, i))
+            if q is None or frozenset((p, q)) in seen:
+                continue
+            seen.add(frozenset((p, q)))
+            here = Port(to_view[n], i)
+            if q.node in nodes:
+                view.wire(here, Port(to_view[q.node], q.index))
+            elif net.kind[q.node] == _FREE:
+                f = view.free()
+                view.wire(f, here)
+                if q.node in names:
+                    kept[f] = names[q.node]
+                if q.node in top_nodes:
+                    view_top.append(f)
+            else:
+                f = view.free()
+                view.wire(f, here)
+                stubs.append(f)
+    view_names = dict(kept)                 # the net's own named ports first, then the stubs
+    view_names.update({f: "⋯" for f in stubs})
+    view_mark = {to_view[n] for n in (mark or ()) if n in to_view}
+    return view, view_names, (view_top or None) if top is not None else None, view_mark
 
 
 def roughen(svg):

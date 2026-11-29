@@ -19,7 +19,7 @@ connection. ``retro(True)`` draws everything as a photocopied 1990 figure, and
 switches for the whole module, not for one net. Nets of more than ``DRAW_UP_TO`` nodes,
 free ports included, are shown as text.
 
-Needs inets 0.1.4 or later, where the reading, writing, comparing and drawing of nets live.
+Needs inets 0.1.5 or later, where the reading, writing, comparing and drawing of nets live.
 """
 
 import html as _html
@@ -30,12 +30,13 @@ import uuid
 import inets
 
 _v = tuple(int(re.match(r"\d*", x).group() or 0) for x in inets.__version__.split(".")[:3])
-if _v < (0, 1, 4):
-    raise ImportError(f"livenet needs inets 0.1.4 or later; this is {inets.__version__}: "
-                      "pip install -U inets")
+if _v < (0, 1, 5):
+    raise ImportError(f"livenet needs inets 0.1.5 or later, and this Python has {inets.__version__}. "
+                      "Upgrade it (in a notebook: %pip install -U inets), then restart the kernel: "
+                      "an inets already imported stays in use until the kernel restarts.")
 
 from inets.draw import lafont_dot as _lafont_dot, roughen, svg as _svg  # noqa: E402
-from inets.draw import RETRO  # noqa: E402
+from inets.draw import RETRO, dot as _dot, window as _window  # noqa: E402
 from inets.text import NetTextError, read as build, same, write as show  # noqa: E402
 from inets.net import _FREE  # noqa: E402
 from inets.system import tokens  # noqa: E402
@@ -62,10 +63,10 @@ def table(text):
     return inets.System.parse(text)
 
 
-def lafont_dot(net, names=None, top=None):
+def lafont_dot(net, names=None, top=None, label=None):
     """The net as Graphviz text in Lafont's style (:func:`inets.draw.lafont_dot`), with or
-    without arrowheads as :func:`arrows` last said."""
-    return _lafont_dot(net, names, top, _ARROWS[0])
+    without arrowheads as :func:`arrows` last said. ``label`` as for :func:`inets.draw.dot`."""
+    return _lafont_dot(net, names, top, _ARROWS[0], label)
 
 
 def _picture(dot):
@@ -125,6 +126,7 @@ class Net:
         self.system, self.text = system, text
         self.net, self.free = build(system, text)
         self.top = top
+        self.label = None   # a function of an agent's name and parameter: its text in a picture
 
     def _names(self):
         """Free ports and their names, in the order the names first occur in the text, so
@@ -139,12 +141,26 @@ class Net:
         return None if self.top is None else [self.free[t] for t in self.top]
 
     def _dot(self):
-        return lafont_dot(self.net, self._names(), self._top())
+        return lafont_dot(self.net, self._names(), self._top(), self.label)
 
     def _repr_html_(self):
-        if len(self.net.kind) > DRAW_UP_TO:
-            return f"<p>{len(self.net.kind)} nodes: too many to draw. As text: {_html.escape(str(self))}</p>"
-        return _picture(self._dot())
+        return self.picture()
+
+    def picture(self, nodes=None, mark=None):
+        """HTML for a picture of the net, or of the agents in ``nodes`` with stubs ``⋯``
+        where wires leave them; agents in ``mark`` are shaded (:func:`inets.draw.dot`)."""
+        size = len(self.net.kind) if nodes is None else len(nodes)
+        if size > DRAW_UP_TO:
+            if nodes is None:
+                return (f"<p>{size} nodes: too many to draw. As text: "
+                        f"{_html.escape(str(self))}</p>")
+            return f"<p>{size} agents in the window: too many to draw.</p>"
+        if nodes is None and not mark:
+            return _picture(self._dot())
+        names = self._names()
+        graph = _dot(self.net, names, self._top(), arrows=_ARROWS[0], label=self.label,
+                     nodes=nodes, mark=mark)
+        return _picture(graph)
 
     def __str__(self):
         return show(self.net, self.free)
@@ -162,24 +178,38 @@ class Net:
 
     def step(self, order="stack"):
         """Makes one interaction, if there is an alive pair, and returns the rule's count
-        name ("?" if the rule has none), or None if there was nothing to do. ``order`` as for
+        name ("not counted" if the rule has none), or None if there was nothing to do. ``order`` as for
         :meth:`reduce`; ``"random"`` always uses seed 0."""
         before = dict(self.net.counts)
         r = self.net.reduce(order, max_interactions=1)
         if not r.interactions:
             return None
-        return next((k for k, v in self.net.counts.items() if v != before.get(k, 0)), "?")
+        return next((k for k, v in self.net.counts.items() if v != before.get(k, 0)), "not counted")
 
-    def steps(self, limit=12, order="stack"):
+    def steps(self, limit=12, order="stack", window=None):
         """Reduces the net, one interaction at a time, up to ``limit``, and returns a row of
-        pictures of it before and after each one. The net itself is reduced: call it again
-        and it carries on from where it stopped."""
-        pictures, captions = [self._repr_html_()], ["start"]
+        pictures of it before and after each one, the agents each interaction made shaded.
+        With ``window=r``, each picture shows only the agents within ``r`` wires of the
+        action (:func:`inets.draw.window`): those the last interaction made and the pair
+        the order fires next, so that a large net can be followed. The net itself is reduced: call it again and it carries on from
+        where it stopped."""
+        def frame(made):
+            if window is None:
+                return self.picture(None, made)
+            # Centre on the action: what the last interaction made, and the pair the
+            # order will fire next (for "random" it cannot be known in advance).
+            pairs = self.net.active()
+            following = (pairs[-1] if order == "stack" else pairs[0] if order == "queue" else ()) if pairs else ()
+            around = set(made) | set(following)
+            nodes = _window(self.net, window, around or None) | made
+            return self.picture(nodes, made)
+        pictures, captions = [frame(set())], ["start"]
         for i in range(limit):
+            before = set(self.net.kind)
             rule = self.step(order)
             if rule is None:
                 break
-            pictures.append(self._repr_html_())
+            pictures.append(frame(set(self.net.kind) - before))
             captions.append(f"{i + 1}: {rule}")
         else:
             if self.alive():

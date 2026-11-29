@@ -57,3 +57,20 @@ def test_svg_and_its_retro_look():
     assert svg.startswith("<svg")
     rough = draw.roughen(svg)
     assert 'filter id="retro"' in rough and 'filter="url(#retro)"' in rough
+
+
+def test_a_window_draws_part_of_a_net_with_stubs_and_shading():
+    arith = inets.System.parse("""
+agent 0   +
+agent S   + -
+agent Mult - - +
+""")
+    n, free = text.read(arith, "Mult (two z) = S (S (S (0))); two = S (S (0))")
+    names = {p: name for name, p in free.items()}
+    agents = {k for k, kind in n.kind.items() if kind != "@"}
+    near = draw.window(n, 1)
+    assert near < agents and draw.window(n, 99) == agents
+    assert draw.window(n, 0, around={min(near)}) == {min(near)}
+    graph = draw.dot(n, names, nodes=near, mark={min(near)})
+    assert "⋯" in graph and "fillcolor" in graph
+    assert "⋯" not in draw.dot(n, names, nodes=agents)      # the whole net: no stubs

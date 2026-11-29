@@ -289,10 +289,22 @@ if svg is not None:
 For a table with signs `draw.dot` gives a `digraph` laid out by direction; otherwise it gives a
 `graph` hung from the net's results.
 
-`draw.dot` takes three options:
+`draw.dot` takes these options:
 - `top=[port, ...]` puts those free ports at the top, in place of the results;
 - `arrows=False` leaves out the arrowheads;
+- `label=f` draws `f(name, parameter)` in each agent's ellipse;
+- `nodes={...}` draws only those agents, with a stub `⋯` where a wire leaves them, and
+  `mark={...}` shades agents;
 - `style="ports"` draws boxes with port numbers instead, as `Net.dot()` does.
+
+For a net too large to read in one picture, `draw.window(net, radius)` gives the agents
+within `radius` wires of its active pairs (or of agents you name with `around=`), to pass
+as `nodes`:
+
+```python
+near = draw.window(net, 2)
+graph = draw.dot(net, names, nodes=near)
+```
 
 ## In a notebook
 

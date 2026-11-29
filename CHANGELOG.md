@@ -1,5 +1,26 @@
 # Changes
 
+## 0.1.5
+
+Added, to `inets.draw` (for following a large net as it reduces):
+
+- `draw.dot(..., label=f)`: `f(name, parameter)` gives the text drawn in an agent's ellipse,
+  in Lafont's style, in place of the name and the parameter. The IVM's agents can be shown
+  as `x`, `y`, `72`, `IO`, and so on.
+- `draw.window(net, radius, around=)`: the agents within `radius` wires of `around`, by
+  default of the active pairs.
+- `draw.dot(..., nodes=)` draws only the agents in `nodes`. A wire that leaves them ends in a
+  stub marked `⋯`; a free port keeps its name. `draw.dot(..., mark=)` shades the agents in
+  `mark`.
+- `notebooks/lafont1990/livenet.py`: `Net.steps(window=r)` draws each step as a window of
+  radius `r` around the action (the agents the last interaction made, shaded, and the pair
+  the order fires next); every step shades what it made. `Net.picture(nodes, mark)` draws
+  part of a net. A step that no counter counts is captioned "not counted". `livenet.py`
+  now needs inets 0.1.5.
+
+inets-kernel 0.1.5 has no changes; its version is kept in step with inets, and it needs
+inets 0.1.5.
+
 ## 0.1.4
 
 Added:
