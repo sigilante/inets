@@ -84,7 +84,7 @@ def test_window_edges_labels_and_tops():
     assert draw.window(n, 0, around={999, free["z"].node}) == set()
     agents = {k for k, kind in n.kind.items() if kind != "@"}
     whole = draw.dot(n, names, nodes=agents)
-    assert "y" in whole and "x" in whole                    # two free ports joined are kept
+    assert "<i>y</i>" in whole and "<i>x</i>" in whole      # two free ports joined are kept
     with pytest.raises(ValueError):
         draw.dot(n, names, nodes=agents, top=[inets.Port(999, 0)])
     odd = draw.dot(n, names, label=lambda kind, param: 'say "hi" \\')

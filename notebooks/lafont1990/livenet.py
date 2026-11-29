@@ -205,14 +205,14 @@ class Net:
             # made if that is small; a graft's whole expansion is shown only where it meets
             # the next pair. step() reseeds "random" at 0, so its next pair is known too.
             pairs = self.net.active()
+            if not pairs:                     # nothing left to fire: the net as it ends
+                return self.picture(None, made)
             following = ()
             if pairs:
                 i = -1 if order == "stack" else 0 if order == "queue" else _random.Random(0).randrange(len(pairs))
                 following = pairs[i]
             around = set(following) | (set(made) if len(made) <= 8 else set())
             nodes = _window(self.net, window, around)
-            if not nodes:                     # nothing left to fire: the net as it ends
-                return self.picture(None, made)
             return self.picture(nodes, made & nodes)
         pictures, captions = [frame(set())], ["start"]
         for i in range(limit):

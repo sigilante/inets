@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+import inets
+
 HERE = Path(__file__).resolve().parent.parent / "notebooks" / "lafont1990"
 if not (HERE / "livenet.py").exists():
     pytest.skip("notebooks/lafont1990 is not in this copy", allow_module_level=True)
@@ -85,18 +87,38 @@ def test_bare_ends_and_arrows():
     assert "inv" in L.Net(arith, "z = S (0)")._dot()
 
 
+def _frames(html):
+    return html.split('<div style="text-align:center">')[1:]
+
+
 def test_windowed_steps():
     arith = L.table(ARITH)
     n = L.Net(arith, "Add (y z) = 0")
-    html = n.steps(window=1).html
-    assert html.count("<svg") + html.count("viz") >= 2 and n.same("y = z")
+    last = _frames(n.steps(window=1).html)[-1]
+    assert n.same("y = z")
+    assert (">y</text>" in last and ">z</text>" in last) or "viz" in last   # the answer, not a blank frame
+    dupl = L.table(ARITH + "\nagent Dupl - + + duplicator\n"
+                   "rule Dupl (a b) >< 0\n  => a = 0; b = 0\n  count dupl\n"
+                   "rule Dupl (a b) >< S (x)\n  => x = Dupl (p q); a = S (p); b = S (q)\n  count dupl\n")
+    m = L.Net(dupl, "Dupl (a b) = " + "S (" * 5 + "0" + ")" * 5)
+    last = _frames(m.steps(limit=50, window=0).html)[-1]
+    assert last.count("class=\"node\"") >= 12 or "viz" in last  # the whole net at the end
     for order in ("stack", "queue", "random"):
         m = L.Net(arith, "Add (one z) = S (S (0)); one = S (0)")
         m.steps(limit=10, order=order, window=0)
         assert m.same("z = S (S (S (0)))"), order
 
 
-def test_not_counted_and_the_version_gate_message():
+def test_a_step_no_counter_counts():
     s = L.table("agent A 0\nagent B 0\nrule A >< B\n  =>\n")
     n = L.Net(s, "A = B")
     assert n.step() == "not counted"
+
+
+def test_the_version_gate(monkeypatch):
+    import importlib
+    monkeypatch.setattr(inets, "__version__", "0.1.4")
+    with pytest.raises(ImportError, match="restart the kernel"):
+        importlib.reload(L)
+    monkeypatch.undo()
+    importlib.reload(L)
