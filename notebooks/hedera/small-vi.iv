@@ -1,0 +1,78 @@
+
+iv:main {
+  ^ = vi:tuple(0 1)
+  vi:graft[:small::main] = vi:fn(vi:ref(0 1) vi:tuple)
+}
+
+:root::util::duplicate {
+  ^ = vi:fn(vi:ref(vi:dup(0 1) 0) 1)
+}
+
+:root::util::erase {
+  ^ = vi:fn(vi:graft[:root::util::eraser] vi:tuple)
+  vi:tuple = vi:tuple
+}
+
+:small::main {
+  ^ = vi:fn(vi:ref(0 1) vi:tuple)
+  vi:graft[:root::util::erase::drop] = vi:fn(2 vi:tuple)
+  vi:graft[:root::ops::comparison::Lt::from_ord::lt[:root::numeric::N32]] = vi:fn(
+    vi:ref(vi:n32#3 3)
+    vi:ref(vi:n32#5 2)
+    vi:bool:if[:small::main#2, :small::main#3](vi:interface(vi:ref(0 1)))
+  )
+  vi:graft[:root::util::erase::drop] = vi:fn(3 vi:tuple)
+  vi:tuple = vi:tuple
+}
+
+:root::util::duplicate::fork {
+  ^ = vi:fn(vi:ref(0 1) 2)
+  vi:graft[:root::util::duplicate] = vi:fn(vi:ref(0 1) 2)
+}
+
+:root::util::erase::drop {
+  ^ = vi:fn(0 vi:tuple)
+  vi:graft[:root::util::erase] = vi:fn(0 vi:tuple)
+}
+
+:root::util::eraser {
+  ^ = vi:eraser
+}
+
+:root::ops::comparison::Lt::from_ord::lt[:root::numeric::N32] {
+  ^ = vi:fn(0 1 2)
+  vi:graft[:root::numeric::N32::lt] = vi:fn(0 1 2)
+}
+
+:root::numeric::N32::lt {
+  ^ = vi:fn(
+    vi:ref(0 1)
+    vi:ref(2 3)
+    4
+  )
+  vi:graft[:root::util::duplicate::fork] = vi:fn(
+    vi:ref(0 1)
+    vi:ext#2[vi:n32:lt](5 4)
+  )
+  vi:graft[:root::util::duplicate::fork] = vi:fn(vi:ref(2 3) 5)
+}
+
+:root::IO::print_char {
+  ^ = vi:fn(vi:ref(vi:ext#2[root:io:print_char](0 1) 1) 0 vi:tuple)
+  vi:tuple = vi:tuple
+}
+
+:small::main#2 {
+  ^ = vi:interface(vi:ref(0 1))
+  vi:graft[:root::IO::print_char] = vi:fn(vi:ref(0 1) vi:n32#89 2)
+  vi:graft[:root::util::erase::drop] = vi:fn(2 vi:tuple)
+  vi:tuple = vi:tuple
+}
+
+:small::main#3 {
+  ^ = vi:interface(vi:ref(0 1))
+  vi:graft[:root::IO::print_char] = vi:fn(vi:ref(0 1) vi:n32#78 2)
+  vi:graft[:root::util::erase::drop] = vi:fn(2 vi:tuple)
+  vi:tuple = vi:tuple
+}
+

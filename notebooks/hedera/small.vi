@@ -1,0 +1,8 @@
+pub fn main(&io: &IO) {
+  let x = 3;
+  if x < 5 {
+    io.print_char('Y');
+  } else {
+    io.print_char('N');
+  }
+}

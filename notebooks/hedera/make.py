@@ -1,6 +1,7 @@
 """Writes hedera-live.ipynb, a draft: the operational model of Vine's IVM, shown on nets
-written in Hedera (Vine's text for nets). Parts 1-3; the lowering from Vine's own agents,
-and cost, come later.
+written in Hedera (Vine's text for nets). Parts 1-4; cost and larger nets come
+later. small-vi.iv and small-ivm.iv are small.vi compiled by Vine at cf0c325
+(`vine build --no-opt --target none`, and `vine build --no-opt`).
 
     python notebooks/hedera/make.py
 
@@ -53,6 +54,8 @@ BRANCH = '''iv:main {
 
 iv:no  { ^ = ivm:n32#78 }
 iv:yes { ^ = ivm:n32#89 }'''
+
+SMALL_VI = (HERE / "small.vi").read_text()
 
 cells = [
 md(f"""
@@ -238,11 +241,55 @@ p.reduce()
 print(repr(p.output))
 """),
 md("""
+## 4. Lowering: from Vine's agents to the IVM's
+
+The Vine compiler does not write `ivm:` nets directly. It first writes nets in an
+interaction system of its own, whose agents keep the meaning of the source: `vi:fn` for a
+function, `vi:ref` for a reference, `vi:tuple`, `vi:bool:if` for a conditional, and more. A
+backend then *lowers* them to the five agents of the IVM. Both are Hedera; only the
+vocabulary changes. (The rules are in `vine/src/backend.rs`, run by `ivy/src/translate.rs`.)
+
+Here is a tiny Vine program with a conditional:
+"""),
+md(f"""
+```rust
+{SMALL_VI.strip()}
+```
+
+Compiled with `vine build --no-opt --target none` it is a set of `vi:` nets, and with
+`vine build --no-opt` the same nets lowered to `ivm:`. (`--no-opt` keeps the `if`: otherwise
+the compiler works out `3 < 5` itself.) The compiled text below was produced by Vine at
+commit `cf0c325`. Here is the net for `main`, before and after lowering:
+"""),
+code('''
+VI = open("small-vi.iv").read()       # vine build small.vi --no-opt --target none
+IVM = open("small-ivm.iv").read()     # vine build small.vi --no-opt
+L.side_by_side(V.system_net(VI, ":small::main"), V.net(IVM, ":small::main"))
+'''),
+md("""
+The shape is the same; the vocabulary shrinks. Functions, references, tuples and interfaces
+all become the combinator `x` (with more than two parts, a chain of them), duplication
+becomes `y`, and erasure the eraser. Numbers stay values.
+
+The conditional changes most. In Vine's system, `vi:bool:if[#2, #3]` is one agent that names
+its two branches. In the IVM it becomes the extrinsic `ivm:branch`: given the boolean and a
+table of the two branch nets, it returns a graft of the chosen one, which then expands. The
+table is written false first, so the names swap places: `ivm:branch[#3, #2]`. Only the
+branch chosen is ever built.
+
+Running the lowered program prints `Y`. Vine's own runtime (`vine run small.vi --no-opt`)
+reports 18 grafts, 27 annihilations, 16 erasures, 2 copies, 3 extrinsic calls and no
+commutations, 66 interactions in all; this notebook's machine makes the same counts (its
+total also counts the one turn of a merge node that the IVM does not count):
+"""),
+code("""
+p = V.Program(IVM)
+p.reduce()
+print(repr(p.output))
+"""),
+md("""
 ## Still to come
 
-- **Lowering.** Vine's compiler writes nets in its own agents (`vi:` names), and a
-  translator lowers them to the `ivm:` agents above. Both are Hedera; the next part shows
-  one net in both forms.
 - **Cost.** The same arithmetic done by an extrinsic call and by a pure net, counted in
   interactions.
 - **Larger nets.** A program compiled by Vine runs to hundreds of agents; drawing it needs

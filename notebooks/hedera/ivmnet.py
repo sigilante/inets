@@ -10,7 +10,8 @@ program as ``ivm run`` does, and step it one interaction at a time.
 Built on :mod:`inets.ivm` (the IVM's interaction system, read from Vine's source, with its
 extrinsic functions) and :mod:`inets.live` (inets 0.1.6 or later). Agents are labelled
 as the IVM names them: ``x`` and ``y`` for the two combinators, a number for an N32 value,
-``IO`` for the IO value, a net's name for a graft, and a function's last name for an
+``IO`` for the IO value, a net's name for a graft (its last part: ``drop`` for
+``:root::util::erase::drop``), and a function's last name for an
 extrinsic function (``~`` before it when a merge's arguments are exchanged).
 """
 
@@ -23,6 +24,11 @@ from inets import live as L
 IVM = inets.bundled("ivm")
 
 
+def _net_name(name):
+    """A net's name, shortened for a picture: ``:root::util::erase::drop`` is ``drop``."""
+    return name.split("[", 1)[0].rsplit("::", 1)[-1] or name
+
+
 def label(kind, param):
     """The text of an IVM agent in a picture."""
     if kind == "comb":
@@ -30,7 +36,7 @@ def label(kind, param):
     if kind == "era":
         return "era"
     if kind == "graft":
-        return str(param)
+        return _net_name(str(param))
     if kind == "fn":
         if isinstance(param, str):          # written as text: fn add (a b)
             return param
@@ -97,3 +103,54 @@ class Program(_IvmNet):
         start = n.make("comb", n.make("val", param=IO), root, param=0)
         n.wire(n.make("graft", param="iv:main"), start)
         super().__init__(n, {"result": root}, host)
+
+
+# --- nets of other systems: Vine's own, before lowering -----------------------------
+
+def _short(tree):
+    """A short label for a node of any system: its payload if it has one, a graft's or a
+    function's name, and otherwise the last part of its path."""
+    path, payload, names = tree.path, tree.payload, tree.names
+    last = path.rsplit(":", 1)[-1]
+    if payload is not None:
+        return str(payload)
+    if last == "graft" and names:
+        return _net_name(names[0])
+    if last == "if":
+        return "if"
+    if names and "ext" in path.split(":"):
+        return names[0].rsplit(":", 1)[-1]
+    return last or path
+
+
+def system_net(text, name):
+    """The net ``name`` from Hedera text of any interaction system (Vine's ``vi:``, say),
+    built for drawing only. There is no table of rules for such a system here, so one is
+    made from the text: an agent for each path and number of auxiliary ports it is used
+    with, labelled by :func:`_short`. It can be drawn, not reduced."""
+    nets = ivy.read(text)
+    kinds = {}
+
+    def walk(t):
+        if isinstance(t, str):
+            return
+        key = (t.path, len(t.kids))
+        if key not in kinds:
+            safe = "".join(c if c.isalnum() else "_" for c in t.path).strip("_") or "agent"
+            kinds[key] = f"{safe}_{len(t.kids)}"
+        for k in t.kids:
+            walk(k)
+
+    for eqs in nets.values():
+        for a, b in eqs:
+            walk(a)
+            walk(b)
+    table = "\n".join(f"agent {k} {n} param p" for (path, n), k in kinds.items())
+    system = inets.System.parse(table)
+    n = inets.Net(system)
+    root = n.free()
+    n.wire(root, ivy.instantiate(n, nets[name], lambda t: (kinds[(t.path, len(t.kids))], _short(t))))
+    shown = _IvmNet(n, {"^": root}, None)
+    shown.system = system
+    shown.label = lambda kind, param: param
+    return shown

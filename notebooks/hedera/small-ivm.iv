@@ -1,0 +1,91 @@
+
+iv:main {
+  ^ = ivm:x(0 1)
+  ivm:graft[:small::main] = ivm:x(ivm:x(0 1) ivm:eraser)
+}
+
+:root::util::duplicate {
+  ^ = ivm:x(ivm:x(ivm:y(0 1) 0) 1)
+}
+
+:root::util::erase {
+  ^ = ivm:x(ivm:graft[:root::util::eraser] ivm:eraser)
+  ivm:eraser = ivm:eraser
+}
+
+:small::main {
+  ^ = ivm:x(ivm:x(0 1) ivm:eraser)
+  ivm:graft[:root::util::erase::drop] = ivm:x(2 ivm:eraser)
+  ivm:graft[:root::ops::comparison::Lt::from_ord::lt[:root::numeric::N32]] = ivm:x(
+    ivm:x(ivm:n32#3 3)
+    ivm:x(
+      ivm:x(ivm:n32#5 2)
+      ivm:ext:merge[ivm:branch](
+        ivm:branch[:small::main#3, :small::main#2]
+        ivm:x(0 1)
+      )
+    )
+  )
+  ivm:graft[:root::util::erase::drop] = ivm:x(3 ivm:eraser)
+  ivm:eraser = ivm:eraser
+}
+
+:root::util::duplicate::fork {
+  ^ = ivm:x(ivm:x(0 1) 2)
+  ivm:graft[:root::util::duplicate] = ivm:x(ivm:x(0 1) 2)
+}
+
+:root::util::erase::drop {
+  ^ = ivm:x(0 ivm:eraser)
+  ivm:graft[:root::util::erase] = ivm:x(0 ivm:eraser)
+}
+
+:root::util::eraser {
+  ^ = ivm:eraser
+}
+
+:root::ops::comparison::Lt::from_ord::lt[:root::numeric::N32] {
+  ^ = ivm:x(0 ivm:x(1 2))
+  ivm:graft[:root::numeric::N32::lt] = ivm:x(0 ivm:x(1 2))
+}
+
+:root::numeric::N32::lt {
+  ^ = ivm:x(
+    ivm:x(0 1)
+    ivm:x(ivm:x(2 3) 4)
+  )
+  ivm:graft[:root::util::duplicate::fork] = ivm:x(
+    ivm:x(0 1)
+    ivm:ext:merge[vi:n32:lt](5 4)
+  )
+  ivm:graft[:root::util::duplicate::fork] = ivm:x(ivm:x(2 3) 5)
+}
+
+:root::IO::print_char {
+  ^ = ivm:x(
+    ivm:x(ivm:ext:merge[root:io:print_char](0 1) 1)
+    ivm:x(0 ivm:eraser)
+  )
+  ivm:eraser = ivm:eraser
+}
+
+:small::main#2 {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::IO::print_char] = ivm:x(
+    ivm:x(0 1)
+    ivm:x(ivm:n32#89 2)
+  )
+  ivm:graft[:root::util::erase::drop] = ivm:x(2 ivm:eraser)
+  ivm:eraser = ivm:eraser
+}
+
+:small::main#3 {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::IO::print_char] = ivm:x(
+    ivm:x(0 1)
+    ivm:x(ivm:n32#78 2)
+  )
+  ivm:graft[:root::util::erase::drop] = ivm:x(2 ivm:eraser)
+  ivm:eraser = ivm:eraser
+}
+
