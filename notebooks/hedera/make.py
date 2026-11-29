@@ -78,7 +78,7 @@ If interaction nets are new to you, [*Interaction nets, live*](https://sigilante
 introduces them through Lafont's paper.
 """),
 code("""
-%pip install -q -U "inets>=0.1.6,<0.2"
+%pip install -q "inets>=0.1.6,<0.2"
 import inets
 from inets import live as L
 import ivmnet as V          # beside this notebook: Hedera programs as live nets
@@ -302,7 +302,8 @@ for i, cell in enumerate(cells):
 notebook = {
     "cells": cells,
     "metadata": {
-        "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+        # JupyterLite's kernel, as the published page runs it; locally, pick Python 3.
+        "kernelspec": {"display_name": "Python (Pyodide)", "language": "python", "name": "python"},
         "language_info": {"name": "python"},
     },
     "nbformat": 4,

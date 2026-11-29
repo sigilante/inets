@@ -1,5 +1,6 @@
-# Builds the notebook in notebooks/lafont1990 into a JupyterLite site, which runs Python in
-# the browser, and publishes it on GitHub Pages. The site opens straight into the notebook.
+# Builds the notebooks in notebooks/lafont1990 and notebooks/hedera into a JupyterLite site,
+# which runs Python in the browser, and publishes it on GitHub Pages. The site opens straight
+# into "Interaction nets, live"; /hedera/ opens "Hedera, live".
 name: pages
 
 on:
@@ -7,6 +8,7 @@ on:
     branches: [master]
     paths:
       - "notebooks/lafont1990/**"
+      - "notebooks/hedera/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -31,8 +33,23 @@ jobs:
         run: pip install jupyterlite-core==0.8.7 jupyterlite-pyodide-kernel==0.8.7 jupyter-server==2.21.1
       - name: Build the site
         run: |
-          mkdir content
+          mkdir -p content/hedera
           cp notebooks/lafont1990/interaction-nets.ipynb notebooks/lafont1990/livenet.py content/
+          cp notebooks/hedera/hedera-live.ipynb notebooks/hedera/ivmnet.py \
+             notebooks/hedera/arithmetic.iv notebooks/hedera/small.vi \
+             notebooks/hedera/small-vi.iv notebooks/hedera/small-ivm.iv content/hedera/
+          # Published without saved outputs: JupyterLite does not trust them, and readers
+          # draw every picture afresh when they run the cells.
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+          p = Path("content/hedera/hedera-live.ipynb")
+          nb = json.loads(p.read_text())
+          for cell in nb["cells"]:
+              if cell["cell_type"] == "code":
+                  cell["outputs"], cell["execution_count"] = [], None
+          p.write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n")
+          EOF
           jupyter lite build --contents content --output-dir _site
           # Open straight into the notebook. The top page keeps its jupyter-config-data,
           # which every app reads; only its own redirect, to JupyterLab, is replaced.
@@ -47,6 +64,17 @@ jobs:
           test -f _site/notebooks/index.html
           test -f _site/files/interaction-nets.ipynb
           test -f _site/files/livenet.py
+          test -f _site/files/hedera/hedera-live.ipynb
+          test -f _site/files/hedera/ivmnet.py
+          # /hedera/ opens "Hedera, live" (a page of its own; the top page is left alone).
+          mkdir -p _site/hedera
+          cat > _site/hedera/index.html <<'EOF'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>Hedera, live</title>
+          <meta http-equiv="refresh" content="0; url=../notebooks/index.html?path=hedera/hedera-live.ipynb">
+          <a href="../notebooks/index.html?path=hedera/hedera-live.ipynb">Hedera, live</a>
+          EOF
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

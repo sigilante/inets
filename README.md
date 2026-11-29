@@ -5,8 +5,11 @@ table, and reduces nets by it under a chosen schedule.
 
 `inets` is a reference and teaching tool.  It is small but slow and has no dependencies.
 
-**Try it in your browser:** [*Interaction nets, live*](https://sigilante.github.io/inets/),
-a companion to Lafont's 1990 paper that runs in JupyterLite, with nothing to install.
+**Try it in your browser,** in JupyterLite, with nothing to install:
+- [*Interaction nets, live*](https://sigilante.github.io/inets/), a companion to Lafont's
+  1990 paper;
+- [*Hedera, live*](https://sigilante.github.io/inets/hedera/), how Vine's IVM runs a net
+  (a draft).
 
 ## Install
 
