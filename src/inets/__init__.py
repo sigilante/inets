@@ -23,7 +23,7 @@ from .system import (Agent, Call, Compare, Expand, Ext, New, Otherwise, Pair, Pe
 
 from . import draw, text  # noqa: E402  (after the classes they use)
 
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 
 __all__ = ["System", "Agent", "Rule", "bundled", "Net", "Port", "Result", "Host", "Library",
            "Side", "Rewrite", "Ext", "New", "Pair", "Expand", "Call",

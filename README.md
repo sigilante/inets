@@ -330,9 +330,19 @@ a companion to Yves Lafont's paper *Interaction Nets* (POPL 1990) that follows i
 by section. The paper's systems are drawn in the style of his figures and reduced step by
 step. **[Run it in your browser](https://sigilante.github.io/inets/)**: it runs on the
 ordinary Python kernel, not the one above, under JupyterLite, which runs Python in the
-browser. It needs a network connection there: its first cell
-installs `inets` from PyPI, and without Graphviz the pictures are drawn in the page by
-viz.js, loaded from cdn.jsdelivr.net. Its helper module, `livenet.py`, must sit beside it.
+browser. It needs a network connection there: its first cell installs `inets` from PyPI,
+and without Graphviz the pictures are drawn in the page by viz.js, loaded from
+cdn.jsdelivr.net.
+
+Any notebook on the ordinary Python kernel can do the same with `inets.live`:
+
+```python
+from inets import live as L
+arith = L.table(TABLE_TEXT)
+n = L.Net(arith, "Add (one z) = S (S (0)); one = S (0)")
+n                      # the net, drawn as the value of the cell
+n.steps(window=2)      # its reduction, step by step, around the action
+```
 The pictures saved in the notebook are drawn by script, so GitHub's preview shows the text
 but not the figures.
 

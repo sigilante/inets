@@ -1,6 +1,4 @@
-"""The notebook helper notebooks/lafont1990/livenet.py: reading and writing nets as text,
-comparing nets, and the Graphviz text it draws from. The source archive leaves out the
-notebooks, so there these tests are skipped."""
+"""inets.live, for notebooks: nets as text, pictures, stepping, windows."""
 
 import sys
 from pathlib import Path
@@ -9,11 +7,7 @@ import pytest
 
 import inets
 
-HERE = Path(__file__).resolve().parent.parent / "notebooks" / "lafont1990"
-if not (HERE / "livenet.py").exists():
-    pytest.skip("notebooks/lafont1990 is not in this copy", allow_module_level=True)
-sys.path.insert(0, str(HERE))
-import livenet as L  # noqa: E402
+from inets import live as L
 
 ARITH = """
 agent 0   +
@@ -113,12 +107,3 @@ def test_a_step_no_counter_counts():
     s = L.table("agent A 0\nagent B 0\nrule A >< B\n  =>\n")
     n = L.Net(s, "A = B")
     assert n.step() == "not counted"
-
-
-def test_the_version_gate(monkeypatch):
-    import importlib
-    monkeypatch.setattr(inets, "__version__", "0.1.4")
-    with pytest.raises(ImportError, match="restart the kernel"):
-        importlib.reload(L)
-    monkeypatch.undo()
-    importlib.reload(L)

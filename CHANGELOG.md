@@ -1,5 +1,24 @@
 # Changes
 
+## 0.1.6
+
+Added:
+
+- `inets.live`, for notebooks: what was `notebooks/lafont1990/livenet.py` is now part of
+  the package, so a notebook needs only `pip install inets` and `from inets import live as L`,
+  wherever it is opened. It holds `table`, `Net` (a net built from equations, shown as a
+  picture; `steps`, `reduce`, `picture`, `same`), `rule` and `side_by_side`, and the
+  switches `retro` and `arrows`. It imports nothing from Jupyter or IPython. Its tests now
+  run in the source archive too.
+
+Changed:
+
+- `notebooks/lafont1990/livenet.py` only re-exports `inets.live`, for notebooks that import
+  it, and needs inets 0.1.6.
+
+inets-kernel 0.1.6 has no changes; its version is kept in step with inets, and it needs
+inets 0.1.6.
+
 ## 0.1.5
 
 Added, to `inets.draw` (for following a large net as it reduces):
