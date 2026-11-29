@@ -295,11 +295,12 @@ For a table with signs `draw.dot` gives a `digraph` laid out by direction; other
 - `label=f` draws `f(name, parameter)` in each agent's ellipse;
 - `nodes={...}` draws only those agents, with a stub `⋯` where a wire leaves them, and
   `mark={...}` shades agents;
-- `style="ports"` draws boxes with port numbers instead, as `Net.dot()` does.
+- `style="ports"` draws boxes with port numbers instead, as `Net.dot()` does, and ignores
+  the other options.
 
 For a net too large to read in one picture, `draw.window(net, radius)` gives the agents
 within `radius` wires of its active pairs (or of agents you name with `around=`), to pass
-as `nodes`:
+as `nodes`; with nothing to centre on, the window is empty:
 
 ```python
 near = draw.window(net, 2)

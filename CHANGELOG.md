@@ -7,16 +7,21 @@ Added, to `inets.draw` (for following a large net as it reduces):
 - `draw.dot(..., label=f)`: `f(name, parameter)` gives the text drawn in an agent's ellipse,
   in Lafont's style, in place of the name and the parameter. The IVM's agents can be shown
   as `x`, `y`, `72`, `IO`, and so on.
-- `draw.window(net, radius, around=)`: the agents within `radius` wires of `around`, by
-  default of the active pairs.
+- `draw.window(net, radius=2, around=)`: the agents within `radius` wires of `around`, by
+  default of the active pairs. Numbers in `around` that are not agents are ignored; with
+  nothing to centre on, the window is empty.
 - `draw.dot(..., nodes=)` draws only the agents in `nodes`. A wire that leaves them ends in a
-  stub marked `⋯`; a free port keeps its name. `draw.dot(..., mark=)` shades the agents in
-  `mark`.
+  stub marked `⋯`; a free port keeps its name, and two named free ports joined to each
+  other are kept. `draw.dot(..., mark=)` shades the agents in `mark`. Numbers that are not
+  agents are ignored in both; `top` is still checked.
 - `notebooks/lafont1990/livenet.py`: `Net.steps(window=r)` draws each step as a window of
-  radius `r` around the action (the agents the last interaction made, shaded, and the pair
-  the order fires next); every step shades what it made. `Net.picture(nodes, mark)` draws
-  part of a net. A step that no counter counts is captioned "not counted". `livenet.py`
-  now needs inets 0.1.5.
+  radius `r` around the pair the order fires next and, when it is eight agents or fewer,
+  what the last interaction made (a graft's expansion is shown only where it meets the next
+  pair); what each step made is shaded where it is drawn. When nothing is left to fire, the
+  frame is the whole net. `Net.picture(nodes, mark)` draws part of a net, and `Net.label`
+  chooses agents' text. `Net.step()` returns "not counted", where it returned "?", for an
+  interaction no counter counts. `livenet.py` now needs inets 0.1.5, and says how to
+  upgrade.
 
 inets-kernel 0.1.5 has no changes; its version is kept in step with inets, and it needs
 inets 0.1.5.

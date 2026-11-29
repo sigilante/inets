@@ -44,10 +44,13 @@ def dot(net, names=None, top=None, style="lafont", arrows=True, label=None, node
       free ports joined to an output, or else the first one named;
     - ``arrows=False`` leaves out the arrowheads on principal ports;
     - ``label``, a function of an agent's name and parameter (None if it has none), gives
-      the text drawn in its ellipse; by default the name, then the parameter;
+      the text drawn in its ellipse (turned into a string and escaped); by default the
+      name, then the parameter;
     - ``nodes``, a set of node numbers, draws only those agents (see :func:`window`): a
-      wire to an agent left out ends in a stub marked ``⋯``, and a wire to a free port
-      keeps the port and its name;
+      wire to an agent left out ends in a stub marked ``⋯``, a wire to a free port keeps
+      the port and its name, and two named free ports joined to each other are kept;
+      numbers that are not agents of the net are ignored, and a ``top`` port the drawn
+      part does not reach is left out;
     - ``mark``, a set of node numbers, shades those agents (the ones the last interaction
       made, say).
 
@@ -57,6 +60,8 @@ def dot(net, names=None, top=None, style="lafont", arrows=True, label=None, node
     """
     if style == "lafont":
         if nodes is not None:
+            if top is not None:
+                _top_nodes(net, top)              # a port in top must be a free port of the net
             net, names, top, mark = _view(net, nodes, names, top, mark)
         return lafont_dot(net, names, top, arrows, label, mark)
     if style == "ports":
@@ -75,6 +80,11 @@ RETRO = """<defs><filter id="retro" x="-5%" y="-5%" width="110%" height="110%">
 <feMorphology in="speckled" operator="dilate" radius="0.25" result="spread"/>
 <feComponentTransfer in="spread"><feFuncA type="discrete" tableValues="0 1 1 1"/></feComponentTransfer>
 </filter></defs>"""
+
+
+def _escape(text):
+    """Text for a Graphviz label in double quotes."""
+    return str(text).replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _top_nodes(net, top):
@@ -151,7 +161,7 @@ def _flow_dot(net, names, top, arrows, agent_label, mark):
             else:
                 out.append(f'  n{n} [label=<<i>{html.escape(label)}</i>>, shape=plaintext, height=0.2, margin=0];')
         else:
-            text = agent_label(kind, net.param.get(n)) if agent_label else kind + (f" {net.param[n]}" if n in net.param else "")
+            text = _escape(agent_label(kind, net.param.get(n))) if agent_label else kind + (f" {net.param[n]}" if n in net.param else "")
             shape = ", shape=circle" if len(text) <= 2 else ""  # S, 0, Z: circles, as Lafont drew them
             shade = ', style=filled, fillcolor="#e4e4e4", penwidth=2.2' if n in mark else ""
             out.append(f'  n{n} [label="{text}"{shape}{shade}];')
@@ -269,7 +279,7 @@ def _hung_dot(net, names, top, arrows, agent_label, mark):
             else:
                 out.append(f'  n{n} [label=<<i>{html.escape(label)}</i>>, shape=plaintext, height=0.2, margin=0];')
         else:
-            text = agent_label(kind, net.param.get(n)) if agent_label else kind + (f" {net.param[n]}" if n in net.param else "")
+            text = _escape(agent_label(kind, net.param.get(n))) if agent_label else kind + (f" {net.param[n]}" if n in net.param else "")
             shape = ", shape=circle" if len(text) <= 2 else ""  # S, 0, Z: circles, as Lafont drew them
             shade = ', style=filled, fillcolor="#e4e4e4", penwidth=2.2' if n in mark else ""
             out.append(f'  n{n} [label="{text}"{shape}{shade}];')
@@ -317,15 +327,14 @@ def _hung_dot(net, names, top, arrows, agent_label, mark):
 def window(net, radius=2, around=None):
     """The agents within ``radius`` wires of ``around`` (node numbers), by default of the
     net's active pairs: the part of a large net where something is happening. Free ports
-    are not counted as agents and are not passed through. With no active pairs and
-    nothing ``around``, every agent."""
+    are not counted as agents and are not passed through; numbers in ``around`` that are
+    not agents of the net are ignored, and a radius below 1 counts as 0. With nothing left
+    to centre on (no active pairs, or no agents in ``around``) the window is empty."""
     if around is None:
         around = {n for pair in net.active() for n in pair}
     around = {n for n in around if net.kind.get(n, _FREE) != _FREE}
-    if not around:
-        return {n for n, k in net.kind.items() if k != _FREE}
     seen, frontier = set(around), set(around)
-    for _ in range(radius):
+    for _ in range(max(0, int(radius))):
         nxt = set()
         for n in frontier:
             for i in range(_arity(net, n) + 1):
@@ -369,6 +378,20 @@ def _view(net, nodes, names, top, mark):
                 f = view.free()
                 view.wire(f, here)
                 stubs.append(f)
+    # Two free ports joined to each other touch no agent; keep them when either is named.
+    for a, label in names.items():
+        q = net.link.get(Port(a, 0))
+        if q is None or net.kind.get(q.node) != _FREE or frozenset((Port(a, 0), q)) in seen:
+            continue
+        seen.add(frozenset((Port(a, 0), q)))
+        f, g = view.free(), view.free()
+        view.wire(f, g)
+        kept[f] = label
+        if q.node in names:
+            kept[g] = names[q.node]
+        for port, node in ((f, a), (g, q.node)):
+            if node in top_nodes:
+                view_top.append(port)
     view_names = dict(kept)                 # the net's own named ports first, then the stubs
     view_names.update({f: "⋯" for f in stubs})
     view_mark = {to_view[n] for n in (mark or ()) if n in to_view}

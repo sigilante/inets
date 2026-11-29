@@ -83,3 +83,20 @@ def test_bare_ends_and_arrows():
     finally:
         L.arrows(True)
     assert "inv" in L.Net(arith, "z = S (0)")._dot()
+
+
+def test_windowed_steps():
+    arith = L.table(ARITH)
+    n = L.Net(arith, "Add (y z) = 0")
+    html = n.steps(window=1).html
+    assert html.count("<svg") + html.count("viz") >= 2 and n.same("y = z")
+    for order in ("stack", "queue", "random"):
+        m = L.Net(arith, "Add (one z) = S (S (0)); one = S (0)")
+        m.steps(limit=10, order=order, window=0)
+        assert m.same("z = S (S (S (0)))"), order
+
+
+def test_not_counted_and_the_version_gate_message():
+    s = L.table("agent A 0\nagent B 0\nrule A >< B\n  =>\n")
+    n = L.Net(s, "A = B")
+    assert n.step() == "not counted"

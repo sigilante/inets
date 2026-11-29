@@ -23,6 +23,7 @@ Needs inets 0.1.5 or later, where the reading, writing, comparing and drawing of
 """
 
 import html as _html
+import random as _random
 import json
 import re
 import uuid
@@ -120,7 +121,9 @@ class Net:
     """A net built from equations, shown as a picture when it is the value of a cell.
 
     ``top`` names the free ports to draw at the top. By default these are, in a table
-    with signs, those that carry an output, and otherwise the first one written."""
+    with signs, those that carry an output, and otherwise the first one written. Set
+    ``label`` to a function of an agent's name and parameter to choose the text in its
+    ellipse. :meth:`picture` draws part of the net, :meth:`steps` its reduction."""
 
     def __init__(self, system, text, top=None):
         self.system, self.text = system, text
@@ -190,19 +193,27 @@ class Net:
         """Reduces the net, one interaction at a time, up to ``limit``, and returns a row of
         pictures of it before and after each one, the agents each interaction made shaded.
         With ``window=r``, each picture shows only the agents within ``r`` wires of the
-        action (:func:`inets.draw.window`): those the last interaction made and the pair
-        the order fires next, so that a large net can be followed. The net itself is reduced: call it again and it carries on from
+        action (:func:`inets.draw.window`): the pair the order fires next, and what the
+        last interaction made when that is eight agents or fewer (a graft's expansion is
+        shown only where it meets the next pair). When nothing is left to fire, the
+        picture is the whole net, or says it is too large to draw. The net itself is reduced: call it again and it carries on from
         where it stopped."""
         def frame(made):
             if window is None:
                 return self.picture(None, made)
-            # Centre on the action: what the last interaction made, and the pair the
-            # order will fire next (for "random" it cannot be known in advance).
+            # Centre on the pair the order fires next, and on what the last interaction
+            # made if that is small; a graft's whole expansion is shown only where it meets
+            # the next pair. step() reseeds "random" at 0, so its next pair is known too.
             pairs = self.net.active()
-            following = (pairs[-1] if order == "stack" else pairs[0] if order == "queue" else ()) if pairs else ()
-            around = set(made) | set(following)
-            nodes = _window(self.net, window, around or None) | made
-            return self.picture(nodes, made)
+            following = ()
+            if pairs:
+                i = -1 if order == "stack" else 0 if order == "queue" else _random.Random(0).randrange(len(pairs))
+                following = pairs[i]
+            around = set(following) | (set(made) if len(made) <= 8 else set())
+            nodes = _window(self.net, window, around)
+            if not nodes:                     # nothing left to fire: the net as it ends
+                return self.picture(None, made)
+            return self.picture(nodes, made & nodes)
         pictures, captions = [frame(set())], ["start"]
         for i in range(limit):
             before = set(self.net.kind)

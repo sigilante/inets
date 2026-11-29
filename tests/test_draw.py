@@ -74,3 +74,21 @@ agent Mult - - +
     graph = draw.dot(n, names, nodes=near, mark={min(near)})
     assert "⋯" in graph and "fillcolor" in graph
     assert "⋯" not in draw.dot(n, names, nodes=agents)      # the whole net: no stubs
+
+
+def test_window_edges_labels_and_tops():
+    arith = inets.System.parse("agent 0 +\nagent S + -\nagent Add - - +")
+    n, free = text.read(arith, "z = S (0); y = x")
+    names = {p: name for name, p in free.items()}
+    assert draw.window(n, 1) == set()                       # no active pair: nothing to centre on
+    assert draw.window(n, 0, around={999, free["z"].node}) == set()
+    agents = {k for k, kind in n.kind.items() if kind != "@"}
+    whole = draw.dot(n, names, nodes=agents)
+    assert "y" in whole and "x" in whole                    # two free ports joined are kept
+    with pytest.raises(ValueError):
+        draw.dot(n, names, nodes=agents, top=[inets.Port(999, 0)])
+    odd = draw.dot(n, names, label=lambda kind, param: 'say "hi" \\')
+    assert 'say \\"hi\\" \\\\' in odd
+    if shutil.which("dot"):
+        assert draw.svg(odd) is not None                    # the escaped label still draws
+    draw.dot(n, names, label=lambda kind, param: param)     # not a string: turned into one
