@@ -1,6 +1,5 @@
 """Writes hedera-live.ipynb, a draft: the operational model of Vine's IVM, shown on nets
-written in Hedera (Vine's text for nets). Parts 1-4; cost and larger nets come
-later. small-vi.iv and small-ivm.iv are small.vi compiled by Vine at cf0c325
+written in Hedera (Vine's text for nets). Parts 1-5; larger nets come later. small-vi.iv and small-ivm.iv are small.vi compiled by Vine at cf0c325
 (`vine build --no-opt --target none`, and `vine build --no-opt`).
 
     python notebooks/hedera/make.py
@@ -380,10 +379,101 @@ p.reduce()
 print(repr(p.output))
 """),
 md("""
+## 5. What an interaction costs
+
+The IVM counts an extrinsic call as one interaction. Adding two N32 numbers is one
+interaction whether they are 12 and 30 or a million and two million: the adding is done by
+the host, the program running the IVM, with its own arithmetic, outside the net. Here a
+million and 2,345,678 are added and the sum is thrown away:
+"""),
+code("""
+ADD_BIG = '''
+iv:main {
+  ^ = ivm:x(io io)
+  ivm:n32#1000000 = ivm:ext:merge[vi:n32:add](ivm:n32#2345678 ivm:eraser)
+}
+'''
+p = V.Program(ADD_BIG)
+p.reduce()
+"""),
+md("""
+One `extrinsic` interaction for the sum; the graft, the annihilation and the erasure are the
+program starting and the sum being dropped.
+
+A net can also add on its own, with no host. Lafont's unary numbers are the simplest way
+(see [*Interaction nets, live*](https://sigilante.github.io/inets/)): the number n is a chain
+of n agents `S` ending in `0`, and an agent `Add` walks down its first argument, one `S` per
+step. Here is his table for adding, multiplying, copying and erasing unary numbers:
+"""),
+code("""
+UNARY = L.table('''
+agent 0     +
+agent S     + -
+agent Add   - - +
+agent Mult  - - +
+agent Dupl  - + + duplicator
+agent Erase -
+rule Add (y z) >< 0
+  => z = y
+  count add
+rule Add (y z) >< S (x)
+  => x = Add (y t); z = S (t)
+  count add
+rule Mult (y z) >< 0
+  => y = Erase; z = 0
+  count mult
+rule Mult (y z) >< S (x)
+  => x = Mult (y1 w); w = Add (y2 z); y = Dupl (y1 y2)
+  count mult
+rule Dupl (a b) >< 0
+  => a = 0; b = 0
+  count dupl
+rule Dupl (a b) >< S (x)
+  => x = Dupl (p q); a = S (p); b = S (q)
+  count dupl
+rule Erase >< 0
+  =>
+  count erase
+rule Erase >< S (x)
+  => x = Erase
+  count erase
+''')
+
+def unary(n):
+    return "S (" * n + "0" + ")" * n
+
+L.Net(UNARY, f"Add (m z) = {unary(2)}; m = {unary(3)}").steps()
+"""),
+md("""
+2 + 3 takes three interactions: one for each `S` of the first number, and one for its `0`.
+Copying is alike. The IVM copies a value in one `copy` interaction, whatever its size; a
+unary number is copied by `Dupl`, one `S` at a time. Multiplication repeats additions and
+copies, so its cost grows much faster. Here are the counts as n grows, computed as you run
+the cell:
+"""),
+code("""
+def cost(text):
+    n = L.Net(UNARY, text)
+    n.net.reduce()
+    return n.net.interactions
+
+print(f"{'n':>4}  {'n + n':>7}  {'copy n':>7}  {'n x n':>7}   IVM: add, copy, mul")
+for n in (1, 2, 5, 10, 20):
+    print(f"{n:>4}  {cost(f'Add (b z) = {unary(n)}; b = {unary(n)}'):>7}"
+          f"  {cost(f'Dupl (a b) = {unary(n)}'):>7}"
+          f"  {cost(f'Mult (b z) = {unary(n)}; b = {unary(n)}'):>7}   1 each")
+"""),
+md("""
+So an interaction count measures the net's work, not the machine's. An extrinsic call is
+cheap in the count because its work has moved out of the net, to the host. A fair comparison
+of the two columns would count the host's instructions too. Which form is cheaper in fact
+depends on the machine underneath: an ordinary processor is built to add numbers, and a net
+reducer to copy, erase and rewire agents. In Vine, as section 4 showed, numbers and their
+arithmetic live in the host as values and extrinsic calls, while structure, sharing and
+control live in the net.
+
 ## Still to come
 
-- **Cost.** The same arithmetic done by an extrinsic call and by a pure net, counted in
-  interactions.
 - **Larger nets.** A program compiled by Vine runs to hundreds of agents; drawing it whole
   needs folding, with named nets drawn as boxes.
 """),
