@@ -1,7 +1,7 @@
 """Writes hedera-live.ipynb, a draft: the operational model of Vine's IVM, shown on nets
-written in Hedera (Vine's text for nets). Parts 1-4; cost and larger nets come
-later. small-vi.iv and small-ivm.iv are small.vi compiled by Vine at cf0c325
-(`vine build --no-opt --target none`, and `vine build --no-opt`).
+written in Hedera (Vine's text for nets). Parts 1-5; larger nets come later. small-vi.iv
+and small-ivm.iv are small.vi compiled by Vine at cf0c325 (`vine build --no-opt --target
+none`, and `vine build --no-opt`).
 
     python notebooks/hedera/make.py
 
@@ -380,10 +380,104 @@ p.reduce()
 print(repr(p.output))
 """),
 md("""
+## 5. What an interaction costs
+
+The IVM counts an extrinsic call as one interaction. Once both numbers are values, adding
+two N32 numbers is one interaction whether they are 12 and 30 or 1,000,000 and 2,345,678:
+the **host**, the program running the IVM, does the adding. (If the second number is not
+yet a value, the call first makes the uncounted merge turn of section 1.) Here those two
+large numbers are added and the sum is thrown away:
+"""),
+code("""
+ADD_BIG = '''
+iv:main {
+  ^ = ivm:x(io io)
+  ivm:n32#1000000 = ivm:ext:merge[vi:n32:add](ivm:n32#2345678 ivm:eraser)
+}
+'''
+p = V.Program(ADD_BIG)
+p.reduce()
+"""),
+md("""
+The count shows one `extrinsic` interaction for the sum. The graft, the annihilation and the
+erasure are the program starting and the sum being dropped.
+
+A net can also add without a host. Lafont's unary numbers are the simplest way (see
+[*Interaction nets, live*](https://sigilante.github.io/inets/)): the number n is a chain of n
+agents `S` ending in `0`, and an agent `Add` walks down the number on its principal port, one
+`S` per step. Here is Lafont's table for adding, multiplying, copying and erasing unary
+numbers:
+"""),
+code("""
+UNARY = L.table('''
+agent 0     +
+agent S     + -
+agent Add   - - +
+agent Mult  - - +
+agent Dupl  - + + duplicator
+agent Erase -
+rule Add (y z) >< 0
+  => z = y
+  count add
+rule Add (y z) >< S (x)
+  => x = Add (y t); z = S (t)
+  count add
+rule Mult (y z) >< 0
+  => y = Erase; z = 0
+  count mult
+rule Mult (y z) >< S (x)
+  => x = Mult (y1 w); w = Add (y2 z); y = Dupl (y1 y2)
+  count mult
+rule Dupl (a b) >< 0
+  => a = 0; b = 0
+  count dupl
+rule Dupl (a b) >< S (x)
+  => x = Dupl (p q); a = S (p); b = S (q)
+  count dupl
+rule Erase >< 0
+  =>
+  count erase
+rule Erase >< S (x)
+  => x = Erase
+  count erase
+''')
+
+def unary(n):
+    return "S (" * n + "0" + ")" * n
+
+L.Net(UNARY, f"Add (m z) = {unary(2)}; m = {unary(3)}").steps()
+"""),
+md("""
+2 + 3 takes three interactions: one for each `S` of 2, the number `Add` walks, and one for
+its `0`. Copying costs the same way. The IVM copies an N32 value in one `copy` interaction,
+whatever the number; `Dupl` copies a unary number one `S` at a time, so copying n costs
+n + 1. Multiplication repeats additions and copies, so its cost grows roughly with the square
+of n. The cell below computes the three unary columns; the IVM column is not computed here,
+but taken from the count above and the rules of section 1:
+"""),
+code("""
+def cost(text):
+    n = L.Net(UNARY, text)
+    n.net.reduce()
+    return n.net.interactions
+
+print(f"{'n':>4}  {'n + n':>7}  {'copy n':>7}  {'n x n':>7}   IVM: add, copy, mul")
+for n in (1, 2, 5, 10, 20):
+    print(f"{n:>4}  {cost(f'Add (b z) = {unary(n)}; b = {unary(n)}'):>7}"
+          f"  {cost(f'Dupl (a b) = {unary(n)}'):>7}"
+          f"  {cost(f'Mult (b z) = {unary(n)}; b = {unary(n)}'):>7}   1 each")
+"""),
+md("""
+An interaction count measures the work done inside the net and leaves out the work done by
+the host. The extrinsic call counts one because the host does its arithmetic. A comparison
+of the IVM column with the unary columns would add the host's instructions to the first.
+The two forms also differ in what they hold: a unary n is n agents, with no upper limit,
+while an N32 is one value whose arithmetic wraps at 2³². Which form costs less in practice
+may depend on the machine underneath, and this notebook does not measure that. In the nets
+Vine produces (section 4), numbers stay values and arithmetic becomes extrinsic calls.
+
 ## Still to come
 
-- **Cost.** The same arithmetic done by an extrinsic call and by a pure net, counted in
-  interactions.
 - **Larger nets.** A program compiled by Vine runs to hundreds of agents; drawing it whole
   needs folding, with named nets drawn as boxes.
 """),
